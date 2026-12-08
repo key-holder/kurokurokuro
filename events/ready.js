@@ -6,6 +6,14 @@ module.exports = {
     once: true,
     async execute(readyClient) {
         console.log(`🤖 Logged in as ${readyClient.user.tag}`);
-        await db.initDB();
+
+        try {
+            if (typeof db.initDB === 'function') {
+                await db.initDB();
+                console.log('✅ Database initialized.');
+            }
+        } catch (err) {
+            console.error('❌ Failed to initialize database in ready.js:', err);
+        }
     },
 };
