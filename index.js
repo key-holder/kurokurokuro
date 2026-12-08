@@ -2,8 +2,17 @@ require('dotenv').config();
 const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
-const { Client, Collection, GatewayIntentBits } = require('discord.js');
+const { Client, Collection, GatewayIntentBits, Events } = require('discord.js');
 const { registerCustomFonts } = require('./utils/fonts');
+
+// Catch silent promise rejections or uncaught errors so they print clearly in Render logs
+process.on('unhandledRejection', (err) => {
+    console.error('🚨 Unhandled Promise Rejection:', err);
+});
+
+process.on('uncaughtException', (err) => {
+    console.error('🚨 Uncaught Exception:', err);
+});
 
 // 1. Register custom Canvas fonts before rendering any profile cards
 registerCustomFonts();
@@ -61,17 +70,34 @@ for (const filePath of commandFiles) {
 }
 console.log(`📦 Loaded ${client.commands.size} slash commands.`);
 
-// 5. Load Event Handlers from /events
+// 5. Load Event Handlers recursively from /events
 const eventFiles = getJsFiles(path.join(__dirname, 'events'));
+let loadedEvents = 0;
 for (const filePath of eventFiles) {
     const event = require(filePath);
-    if (event.once) {
-        client.once(event.name, (...args) => event.execute(...args));
+    if (event && event.name && typeof event.execute === 'function') {
+        if (event.once) {
+            client.once(event.name, (...args) => event.execute(...args));
+        } else {
+            client.on(event.name, (...args) => event.execute(...args));
+        }
+        loadedEvents++;
     } else {
-        client.on(event.name, (...args) => event.execute(...args));
+        console.warn(`⚠️ Skipping event file ${filePath}: missing "name" or "execute".`);
     }
 }
-console.log(`🎧 Loaded ${eventFiles.length} event handlers.`);
+console.log(`🎧 Loaded ${loadedEvents} event handlers.`);
 
-// 6. Login
-client.login(process.env.DISCORD_TOKEN);
+// Backup ready log in case no event file logs login
+client.once(Events.ClientReady, (readyClient) => {
+    console.log(`🌊 Discord bot online as ${readyClient.user.tag}`);
+});
+
+// 6. Login with explicit error logging
+if (!process.env.DISCORD_TOKEN) {
+    console.error('❌ Missing DISCORD_TOKEN environment variable! Add it in Render -> Environment.');
+} else {
+    client.login(process.env.DISCORD_TOKEN).catch((err) => {
+        console.error('❌ Discord client.login() failed:', err);
+    });
+}
