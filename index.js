@@ -93,11 +93,16 @@ client.once(Events.ClientReady, (readyClient) => {
     console.log(`🌊 Discord bot online as ${readyClient.user.tag}`);
 });
 
-// 6. Login with explicit error logging
+// 6. Login with explicit step and error logging
 if (!process.env.DISCORD_TOKEN) {
     console.error('❌ Missing DISCORD_TOKEN environment variable! Add it in Render -> Environment.');
 } else {
-    client.login(process.env.DISCORD_TOKEN).catch((err) => {
-        console.error('❌ Discord client.login() failed:', err);
-    });
+    console.log('🔐 Calling client.login(DISCORD_TOKEN)...');
+    client.login(process.env.DISCORD_TOKEN)
+        .then(() => {
+            console.log('✅ client.login() promise resolved.');
+        })
+        .catch((err) => {
+            console.error('❌ Discord client.login() failed:', err);
+        });
 }
